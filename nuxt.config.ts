@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 
 const baseURL = process.env.NUXT_APP_BASE_URL || '/'
 const siteUrl = process.env.NUXT_PUBLIC_SITE_URL || 'https://hifz.thauba.com'
+const gaMeasurementId = process.env.NUXT_PUBLIC_GA_ID || 'G-ZE7QBKT2MP'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-09-01',
@@ -75,6 +76,14 @@ export default defineNuxtConfig({
         },
       ],
       script: [
+        // Google tag (gtag.js)
+        {
+          src: `https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`,
+          async: true,
+        },
+        {
+          innerHTML: `window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\ngtag('config', '${gaMeasurementId}');`,
+        },
         {
           type: 'application/ld+json',
           innerHTML: JSON.stringify({
