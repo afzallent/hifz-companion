@@ -1,0 +1,28 @@
+{
+  "name": "hifz-companion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --port 3002",
+    "prebuild": "mkdir -p public/ort public/tilawa && (cp ../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.* ../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs ../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm public/ort/ 2>/dev/null || cp node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.* node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm public/ort/) && (cp ../node_modules/@tilawa/core/assets/ref-v3.json public/tilawa/ 2>/dev/null || cp node_modules/@tilawa/core/assets/ref-v3.json public/tilawa/ 2>/dev/null || true)",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "typecheck": "vue-tsc --noEmit",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "^0.7.17",
+    "@astryxdesign/theme-neutral": "^0.7.17",
+    "@tilawa/core": "^2.0.1",
+    "better-sqlite3": "^13.0.3",
+    "nuxt": "^4.2.0",
+    "onnxruntime-web": "^1.31.1",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@vite-pwa/nuxt": "^1.0.0",
+    "typescript": "~5.9",
+    "vue-tsc": "^3"
+  }
+}

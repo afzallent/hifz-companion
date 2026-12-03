@@ -1,0 +1,7 @@
+.nuxt/
+.output/
+node_modules/
+data/
+public/ort/
+public/tilawa/
+.DS_Store

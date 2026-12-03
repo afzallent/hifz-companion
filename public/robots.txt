@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /teacher
+
+Sitemap: https://hifz.thauba.com/sitemap.xml

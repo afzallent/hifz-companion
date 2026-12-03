@@ -1,0 +1,28 @@
+name: hifz-companion
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: hifz-thauba-companion:latest
+    container_name: hifz-thauba-companion
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3025:80'
+    volumes:
+      - ../data:/app/data
+    environment:
+      - NODE_ENV=production
+      - PORT=80
+      - HOST=0.0.0.0
+      - NITRO_PORT=80
+      - NITRO_HOST=0.0.0.0
+      - NUXT_PUBLIC_SITE_URL=https://hifz.thauba.com
+      - HIFZ_DB_PATH=/app/data/hifz.sqlite
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
