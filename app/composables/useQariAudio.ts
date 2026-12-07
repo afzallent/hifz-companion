@@ -22,6 +22,8 @@ export function buildAyahAudioUrl(reciterId: string, surah: number, ayah: number
 
 export function useQariAudio() {
   const isPlaying = ref(false)
+  const isPreparing = ref(false)
+  const prepareSeconds = ref(0)
   const currentAyah = ref<number | null>(null)
   const currentRepeat = ref(0)
   const totalRepeats = ref(5)
@@ -33,6 +35,8 @@ export function useQariAudio() {
 
   function stop() {
     cancelled = true
+    isPreparing.value = false
+    prepareSeconds.value = 0
     if (audioEl) {
       audioEl.pause()
       audioEl.src = ''
@@ -59,13 +63,57 @@ export function useQariAudio() {
     return url
   }
 
-  function playSingleUrl(src: string, rate: number): Promise<void> {
-    return new Promise((resolve, reject) => {
+  function waitForAudioReady(el: HTMLAudioElement): Promise<void> {
+    if (el.readyState >= 3) return Promise.resolve()
+    return new Promise((resolve) => {
+      let settled = false
+      const done = () => {
+        if (settled) return
+        settled = true
+        el.removeEventListener('canplay', done)
+        el.removeEventListener('canplaythrough', done)
+        el.removeEventListener('error', done)
+        resolve()
+      }
+      el.addEventListener('canplay', done, { once: true })
+      el.addEventListener('canplaythrough', done, { once: true })
+      el.addEventListener('error', done, { once: true })
+      setTimeout(done, 4000)
+    })
+  }
+
+  function waitWarmupSeconds(seconds = 3): Promise<boolean> {
+    return new Promise((resolve) => {
+      isPreparing.value = true
+      prepareSeconds.value = seconds
+      const timer = setInterval(() => {
+        if (cancelled) {
+          clearInterval(timer)
+          isPreparing.value = false
+          prepareSeconds.value = 0
+          resolve(false)
+          return
+        }
+        if (prepareSeconds.value > 1) {
+          prepareSeconds.value -= 1
+        } else {
+          clearInterval(timer)
+          isPreparing.value = false
+          prepareSeconds.value = 0
+          resolve(true)
+        }
+      }, 1000)
+    })
+  }
+
+  function playSingleUrl(src: string, rate: number, warmup = false): Promise<void> {
+    return new Promise(async (resolve, reject) => {
       if (cancelled) {
         resolve()
         return
       }
       const el = new Audio(src)
+      el.preload = 'auto'
       el.playbackRate = rate
       audioEl = el
       el.onended = () => {
@@ -76,6 +124,23 @@ export function useQariAudio() {
         if (src.startsWith('blob:')) URL.revokeObjectURL(src)
         reject(new Error('Could not play Qari audio'))
       }
+      el.load()
+
+      if (warmup) {
+        const [ok] = await Promise.all([waitWarmupSeconds(3), waitForAudioReady(el)])
+        if (!ok || cancelled) {
+          resolve()
+          return
+        }
+      } else {
+        await waitForAudioReady(el)
+        if (cancelled) {
+          resolve()
+          return
+        }
+      }
+
+      el.currentTime = 0
       el.play().catch(reject)
     })
   }
@@ -97,6 +162,7 @@ export function useQariAudio() {
     totalRepeats.value = opts.repeats
 
     try {
+      let isFirst = true
       if (opts.mode === 'ayah') {
         for (let ayah = opts.fromAyah; ayah <= opts.toAyah; ayah++) {
           if (cancelled) break
@@ -106,7 +172,8 @@ export function useQariAudio() {
             if (cancelled) break
             currentRepeat.value = r
             const src = await resolveAudioSrc(url)
-            await playSingleUrl(src, opts.rate)
+            await playSingleUrl(src, opts.rate, isFirst)
+            isFirst = false
           }
         }
       } else {
@@ -118,7 +185,8 @@ export function useQariAudio() {
             currentAyah.value = ayah
             const url = buildAyahAudioUrl(opts.reciterId, opts.surah, ayah)
             const src = await resolveAudioSrc(url)
-            await playSingleUrl(src, opts.rate)
+            await playSingleUrl(src, opts.rate, isFirst)
+            isFirst = false
           }
         }
       }
@@ -182,6 +250,8 @@ export function useQariAudio() {
 
   return {
     isPlaying,
+    isPreparing,
+    prepareSeconds,
     currentAyah,
     currentRepeat,
     totalRepeats,

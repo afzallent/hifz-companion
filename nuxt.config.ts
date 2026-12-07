@@ -68,11 +68,16 @@ export default defineNuxtConfig({
       link: [
         { rel: 'icon', href: `${baseURL}icon.svg`, type: 'image/svg+xml' },
         { rel: 'canonical', href: siteUrl },
+        { rel: 'preconnect', href: 'https://api.fontshare.com' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
         {
           rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Figtree:wght@400;500;600;700&family=Scheherazade+New:wght@400;700&display=swap',
+          href: 'https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap',
+        },
+        {
+          rel: 'stylesheet',
+          href: 'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Scheherazade+New:wght@400;700&display=swap',
         },
       ],
       script: [

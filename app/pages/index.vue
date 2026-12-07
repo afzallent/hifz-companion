@@ -38,17 +38,17 @@ function startAssignment(a: StudentAssignment) {
 
 <template>
   <!-- Colorful Landing Page for New / Guest Visitors -->
-  <div v-if="role === 'guest' && !guestEntered" class="stack" style="gap: 1.35rem;">
+  <div v-if="role === 'guest' && !guestEntered" class="stack" style="gap: var(--space-lg);">
     <section class="landing-hero stack">
       <div class="row" style="justify-content: space-between;">
         <span class="landing-hero-badge">On-Device Tilawa · Offline-First</span>
         <span class="landing-hero-badge">Nazira · Sabaq · Daura</span>
       </div>
       <div>
-        <h1 style="margin: 0.25rem 0 0.5rem; color: #ffffff; font-size: 1.75rem;">
+        <h1 style="margin: var(--space-2xs) 0 var(--space-xs); font-size: 1.75rem;">
           {{ t('heroTitle') }}
         </h1>
-        <p style="margin: 0; color: rgba(255, 255, 255, 0.9); max-width: 640px; line-height: 1.55;">
+        <p style="margin: 0; max-width: 640px; line-height: 1.55;">
           {{ t('heroSubtitle') }}
         </p>
       </div>
@@ -98,15 +98,15 @@ function startAssignment(a: StudentAssignment) {
     <section class="card stack">
       <h3 style="margin: 0;">{{ t('howItWorks') }}</h3>
       <div class="landing-grid">
-        <div class="card-muted stack" style="gap: 0.3rem;">
+        <div class="card-muted stack" style="gap: var(--space-2xs);">
           <strong>{{ t('trackNazira') }}</strong>
           <span class="muted">{{ t('howNazira') }}</span>
         </div>
-        <div class="card-muted stack" style="gap: 0.3rem;">
+        <div class="card-muted stack" style="gap: var(--space-2xs);">
           <strong>{{ t('trackHifz') }}</strong>
           <span class="muted">{{ t('howHifz') }}</span>
         </div>
-        <div class="card-muted stack" style="gap: 0.3rem;">
+        <div class="card-muted stack" style="gap: var(--space-2xs);">
           <strong>{{ t('trackDaura') }}</strong>
           <span class="muted">{{ t('howDaura') }}</span>
         </div>
@@ -119,12 +119,12 @@ function startAssignment(a: StudentAssignment) {
     <section v-if="role === 'student' && studentAssignments.length > 0" class="card stack">
       <h2 style="margin: 0;">{{ t('assignedByUstad') }}</h2>
       <div v-for="a in studentAssignments" :key="a.id" class="card-muted row" style="justify-content: space-between;">
-        <div>
+        <div class="row" style="gap: var(--space-xs);">
           <span class="badge">{{ a.mode }}</span>
-          <strong style="margin-left: 0.45rem;">
+          <strong>
             {{ getSurah(a.surah).nameEnglish }} ({{ a.from_ayah }}–{{ a.to_ayah }})
           </strong>
-          <span class="badge" :class="a.status === 'completed' ? 'badge-ok' : ''" style="margin-left: 0.45rem;">
+          <span class="badge" :class="a.status === 'completed' ? 'badge-ok' : ''">
             {{ a.status }}
           </span>
         </div>
@@ -145,7 +145,6 @@ function startAssignment(a: StudentAssignment) {
         <button v-if="role === 'guest'" type="button" class="btn btn-sm" @click="guestEntered = false">
           ← {{ t('backToWelcome') }}
         </button>
-        <span v-else class="badge badge-accent">Astryx Neutral</span>
       </div>
 
       <div class="stepper">
@@ -192,10 +191,10 @@ function startAssignment(a: StudentAssignment) {
       <div class="row" style="justify-content: space-between;">
         <div>
           <span class="field-label">{{ t('currentPortion') }}</span>
-          <h2 style="margin: 0.2rem 0 0;">
+          <h2 style="margin: var(--space-2xs) 0 0;">
             {{ activePortion.surah }}. {{ activePortion.surahName }} ({{ activePortion.surahArabic }})
           </h2>
-          <p class="muted" style="margin: 0.2rem 0 0;">
+          <p class="muted" style="margin: var(--space-2xs) 0 0;">
             Ayah {{ activePortion.fromAyah }} – {{ activePortion.toAyah }} / {{ activePortion.totalInSurah }}
           </p>
         </div>
@@ -208,31 +207,13 @@ function startAssignment(a: StudentAssignment) {
       </div>
     </section>
 
-    <section v-if="role === 'student' && studentAssignments.length > 0" class="card stack">
-      <h2 style="margin: 0;">{{ t('assignedByUstad') }}</h2>
-      <div v-for="a in studentAssignments" :key="a.id" class="card-muted row" style="justify-content: space-between;">
-        <div>
-          <span class="badge">{{ a.mode }}</span>
-          <strong style="margin-left: 0.45rem;">
-            {{ getSurah(a.surah).nameEnglish }} ({{ a.from_ayah }}–{{ a.to_ayah }})
-          </strong>
-          <span class="badge" :class="a.status === 'completed' ? 'badge-ok' : ''" style="margin-left: 0.45rem;">
-            {{ a.status }}
-          </span>
-        </div>
-        <button type="button" class="btn btn-primary btn-sm" @click="startAssignment(a)">
-          Start
-        </button>
-      </div>
-    </section>
-
     <section class="card stack">
       <h3 style="margin: 0;">{{ t('capacityPrefs') }}</h3>
 
-      <div class="row" style="gap: 1.25rem; align-items: flex-end;">
+      <div class="row" style="gap: var(--space-md); align-items: flex-end;">
         <div class="field-group">
           <span class="field-label">{{ t('portionSizeAyahs') }}</span>
-          <div class="row" style="gap: 0.35rem;">
+          <div class="row" style="gap: var(--space-2xs);">
             <button
               v-for="size in portionPresets"
               :key="size"
@@ -290,7 +271,7 @@ function startAssignment(a: StudentAssignment) {
       </div>
 
       <div class="row" style="justify-content: space-between;">
-        <div class="stack" style="gap: 0.45rem;">
+        <div class="stack" style="gap: var(--space-xs);">
           <label class="row" style="cursor: pointer;">
             <input
               type="checkbox"
@@ -311,22 +292,30 @@ function startAssignment(a: StudentAssignment) {
 
         <div class="row">
           <span class="field-label">{{ t('tilawaModelLabel') }}:</span>
-          <button
-            type="button"
-            class="btn btn-sm"
-            :class="{ 'btn-primary': profile.modelTier === 'lite' }"
-            @click="updateProfile({ modelTier: 'lite' })"
-          >
-            Lite (25 MB)
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm"
-            :class="{ 'btn-primary': profile.modelTier === 'full' }"
-            @click="updateProfile({ modelTier: 'full' })"
-          >
-            Full (68 MB)
-          </button>
+          <template v-if="role !== 'guest'">
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': profile.modelTier === 'lite' }"
+              @click="updateProfile({ modelTier: 'lite' })"
+            >
+              Lite (25 MB)
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': profile.modelTier === 'full' }"
+              @click="updateProfile({ modelTier: 'full' })"
+            >
+              Full (68 MB)
+            </button>
+          </template>
+          <template v-else>
+            <span class="badge">Full (68 MB)</span>
+            <NuxtLink to="/login" class="muted" style="font-size: 0.85rem;">
+              {{ t('signIn') }}
+            </NuxtLink>
+          </template>
         </div>
       </div>
     </section>

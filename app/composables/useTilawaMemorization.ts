@@ -12,7 +12,15 @@ import type {
 } from '@tilawa/core'
 import { ayahsRecited } from '@tilawa/core'
 import { encodeWav } from '@tilawa/core/report'
+import { useAuth } from '~/composables/useAuth'
+import { createTilawaTtlStorage, TILAWA_CACHE_TTL_MS } from '~/utils/tilawaCache'
 import type { CheckerIssueSummary, ModelTier, MutashabihatNote } from '~/types/hifz'
+
+let sharedTilawaInstance: Tilawa | null = null
+let sharedLoadedTier: ModelTier | null = null
+let sharedLoadedAt = 0
+let sharedLoadingPromise: Promise<Tilawa> | null = null
+let sharedLoadingTier: ModelTier | null = null
 
 const ERROR_LABELS: Record<ErrorClass, { label: string; tip: string; kind: 'memorization' | 'clarity' }> = {
   wrong_word: {
@@ -100,6 +108,9 @@ export function describeErrorClass(errorClass: ErrorClass) {
   }
 }
 
+const DEFAULT_MIN_CONFIDENCE = 0.45
+const AMBIGUOUS_CONFIRM_FRAMES = 5
+
 export interface MemorizationStartOptions {
   surah: number
   fromAyah: number
@@ -107,8 +118,10 @@ export interface MemorizationStartOptions {
   endAyahWordCount?: number
   modelTier?: ModelTier
   confirmDelayMs?: number
+  minConfidence?: number
   countSelfCorrections?: boolean
   silent?: boolean
+  cueOnMistake?: boolean
   vad?: boolean
   skipCountdown?: boolean
   onRangeComplete?: () => void
@@ -131,8 +144,6 @@ export function useTilawaMemorization() {
   const mutashabihatNotes = ref<MutashabihatNote[]>([])
   const recordedAudioUrl = ref<string | null>(null)
 
-  let tilawaInstance: Tilawa | null = null
-  let loadedTier: ModelTier | null = null
   let activeSession: TilawaSession | null = null
   let activeMic: Microphone | null = null
   let unsubscribeSession: (() => void) | null = null
@@ -143,6 +154,51 @@ export function useTilawaMemorization() {
   let capturedEvents: EngineEvent[] = []
   let pcmChunks: Float32Array[] = []
   let recordedWavBytes: Uint8Array | null = null
+  let cuedIssueIds = new Set<string>()
+  let ambiguousStreak = { key: '', count: 0 }
+  let cueAudioCtx: AudioContext | null = null
+
+  function triggerMistakeCue() {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(120)
+    }
+    if (typeof window === 'undefined') return
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!Ctx) return
+      if (!cueAudioCtx || cueAudioCtx.state === 'closed') {
+        cueAudioCtx = new Ctx()
+      }
+      if (cueAudioCtx.state === 'suspended') {
+        void cueAudioCtx.resume()
+      }
+      const now = cueAudioCtx.currentTime
+      const osc = cueAudioCtx.createOscillator()
+      const gain = cueAudioCtx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(520, now)
+      gain.gain.setValueAtTime(0.08, now)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12)
+      osc.connect(gain)
+      gain.connect(cueAudioCtx.destination)
+      osc.start(now)
+      osc.stop(now + 0.12)
+    } catch {
+      // Ignore audio cue errors when browser blocks autoplay
+    }
+  }
+
+  function pushMutashabihatNote(note: MutashabihatNote) {
+    const exists = mutashabihatNotes.value.some(
+      (n) =>
+        n.atAyah === note.atAyah &&
+        n.competingSurah === note.competingSurah &&
+        n.competingAyah === note.competingAyah
+    )
+    if (!exists) {
+      mutashabihatNotes.value.push(note)
+    }
+  }
 
   function toSummary(e: CheckerEvent): CheckerIssueSummary {
     return {
@@ -221,29 +277,69 @@ export function useTilawaMemorization() {
     return undefined
   }
 
+  function resolveEffectiveTier(requestedTier?: ModelTier): ModelTier {
+    const { role } = useAuth()
+    if (role.value === 'guest') return 'full'
+    return requestedTier ?? 'full'
+  }
+
   async function ensureTilawa(tier: ModelTier) {
-    const { createTilawa } = await import('@tilawa/core/web')
+    const isExpired =
+      sharedLoadedAt > 0 &&
+      Date.now() - sharedLoadedAt >= TILAWA_CACHE_TTL_MS &&
+      (typeof navigator === 'undefined' || navigator.onLine !== false)
 
-    if (tilawaInstance && loadedTier !== tier) {
-      await tilawaInstance.dispose()
-      tilawaInstance = null
+    if (sharedTilawaInstance && sharedLoadedTier === tier && !isExpired) {
+      return sharedTilawaInstance
     }
 
-    if (!tilawaInstance) {
-      const baseURL = useRuntimeConfig().app.baseURL || '/'
-      const wasmPaths = `${baseURL.endsWith('/') ? baseURL : `${baseURL}/`}ort/`
-      const localRef = await loadLocalReference(baseURL)
-      tilawaInstance = await createTilawa({
-        tier,
-        wasmPaths,
-        ...(localRef ? { reference: localRef } : {}),
-        onProgress: (p) => {
-          loadProgress.value = p
-        },
-      })
-      loadedTier = tier
+    if (sharedLoadingPromise && sharedLoadingTier === tier) {
+      return sharedLoadingPromise
     }
-    return tilawaInstance
+
+    if (sharedLoadingPromise) {
+      await sharedLoadingPromise.catch(() => {})
+    }
+
+    const loadTask = (async () => {
+      const { createTilawa } = await import('@tilawa/core/web')
+
+      if (sharedTilawaInstance && (sharedLoadedTier !== tier || isExpired)) {
+        await sharedTilawaInstance.dispose()
+        sharedTilawaInstance = null
+        sharedLoadedTier = null
+        sharedLoadedAt = 0
+      }
+
+      if (!sharedTilawaInstance) {
+        const baseURL = useRuntimeConfig().app.baseURL || '/'
+        const wasmPaths = `${baseURL.endsWith('/') ? baseURL : `${baseURL}/`}ort/`
+        const localRef = await loadLocalReference(baseURL)
+        sharedTilawaInstance = await createTilawa({
+          tier,
+          wasmPaths,
+          storage: createTilawaTtlStorage(),
+          ...(localRef ? { reference: localRef } : {}),
+          onProgress: (p) => {
+            loadProgress.value = p
+          },
+        })
+        sharedLoadedTier = tier
+        sharedLoadedAt = Date.now()
+      }
+      return sharedTilawaInstance
+    })()
+
+    sharedLoadingPromise = loadTask
+    sharedLoadingTier = tier
+    try {
+      return await loadTask
+    } finally {
+      if (sharedLoadingPromise === loadTask) {
+        sharedLoadingPromise = null
+        sharedLoadingTier = null
+      }
+    }
   }
 
   function handlePositionEvent(pos: PositionEvent, opts: MemorizationStartOptions) {
@@ -252,31 +348,39 @@ export function useTilawaMemorization() {
       expectedWord.value = pos.expected
     }
 
-    // Track Mutashabihat drift when tracker reports competing hypotheses or relocation
+    // Track Mutashabihat drift only on explicit relocation or sustained multi-frame ambiguity
+    if (pos.relocated) {
+      pushMutashabihatNote({
+        atAyah: pos.relocated.from.ayah,
+        competingSurah: pos.relocated.to.surah,
+        competingAyah: pos.relocated.to.ayah,
+        kind: 'relocated',
+      })
+    }
+
     if (pos.state === 'ambiguous' && pos.hypotheses && pos.hypotheses.length > 1) {
       const current = pos.hypotheses[0]?.word
       const competing = pos.hypotheses[1]?.word
       if (current && competing && (competing.surah !== opts.surah || Math.abs(competing.ayah - current.ayah) > 1)) {
-        const exists = mutashabihatNotes.value.some(
-          (n) => n.atAyah === current.ayah && n.competingSurah === competing.surah && n.competingAyah === competing.ayah
-        )
-        if (!exists) {
-          mutashabihatNotes.value.push({
+        const key = `${current.ayah}:${competing.surah}:${competing.ayah}`
+        if (ambiguousStreak.key === key) {
+          ambiguousStreak.count += 1
+        } else {
+          ambiguousStreak = { key, count: 1 }
+        }
+        if (ambiguousStreak.count >= AMBIGUOUS_CONFIRM_FRAMES) {
+          pushMutashabihatNote({
             atAyah: current.ayah,
             competingSurah: competing.surah,
             competingAyah: competing.ayah,
             kind: 'ambiguous',
           })
         }
+      } else {
+        ambiguousStreak = { key: '', count: 0 }
       }
-    }
-    if (pos.relocated) {
-      mutashabihatNotes.value.push({
-        atAyah: pos.relocated.from.ayah,
-        competingSurah: pos.relocated.to.surah,
-        competingAyah: pos.relocated.to.ayah,
-        kind: 'relocated',
-      })
+    } else {
+      ambiguousStreak = { key: '', count: 0 }
     }
 
     const topWord = pos.observed[0]?.word
@@ -317,6 +421,8 @@ export function useTilawaMemorization() {
     furthestWord.value = null
     capturedEvents = []
     pcmChunks = []
+    cuedIssueIds.clear()
+    ambiguousStreak = { key: '', count: 0 }
     revokeRecordedUrl()
     rangeCompleteFired = false
     activeRange = { surah: opts.surah, fromAyah: opts.fromAyah, toAyah: opts.toAyah }
@@ -344,7 +450,7 @@ export function useTilawaMemorization() {
 
     resetSessionState(opts)
     status.value = 'loading'
-    const requestedTier = opts.modelTier ?? 'full'
+    const requestedTier = resolveEffectiveTier(opts.modelTier)
     let prepared: PreparedMicrophone | undefined
 
     try {
@@ -361,6 +467,7 @@ export function useTilawaMemorization() {
         { surah: opts.surah, fromAyah: opts.fromAyah, toAyah: opts.toAyah },
         {
           confirm: { after: 'delay', ms: opts.confirmDelayMs ?? 3000 },
+          minConfidence: opts.minConfidence ?? DEFAULT_MIN_CONFIDENCE,
           countSelfCorrections: opts.countSelfCorrections ?? false,
         }
       )
@@ -376,6 +483,10 @@ export function useTilawaMemorization() {
           handlePositionEvent(event as PositionEvent, opts)
         } else if (event.type === 'checker') {
           const chk = event as CheckerEvent
+          if (opts.cueOnMistake && chk.state === 'confirmed' && !cuedIssueIds.has(chk.id)) {
+            cuedIssueIds.add(chk.id)
+            triggerMistakeCue()
+          }
           if (opts.silent) return
           const summary = toSummary(chk)
           const idx = liveIssues.value.findIndex((x) => x.id === summary.id)
@@ -410,7 +521,7 @@ export function useTilawaMemorization() {
     status.value = 'loading'
     try {
       const { decodeWav } = await import('@tilawa/core/web')
-      const tilawa = await ensureTilawa(opts.modelTier ?? 'full')
+      const tilawa = await ensureTilawa(resolveEffectiveTier(opts.modelTier))
       const bytes = new Uint8Array(await file.arrayBuffer())
       const { samples, sampleRate } = decodeWav(bytes)
 
@@ -418,6 +529,7 @@ export function useTilawaMemorization() {
         { surah: opts.surah, fromAyah: opts.fromAyah, toAyah: opts.toAyah },
         {
           confirm: { after: 'delay', ms: opts.confirmDelayMs ?? 2800 },
+          minConfidence: opts.minConfidence ?? DEFAULT_MIN_CONFIDENCE,
           countSelfCorrections: opts.countSelfCorrections ?? false,
         }
       )
@@ -482,10 +594,6 @@ export function useTilawaMemorization() {
   onBeforeUnmount(async () => {
     await stop()
     revokeRecordedUrl()
-    if (tilawaInstance) {
-      await tilawaInstance.dispose().catch(() => {})
-      tilawaInstance = null
-    }
   })
 
   return {

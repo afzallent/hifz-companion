@@ -25,7 +25,7 @@ const { t } = useI18n()
 useSeoMeta({
   title: 'Daura Revision Companion — Hifz & Daura Companion',
   description:
-    'Revise memorized Quran from memory with on-demand Luqmah hints, progressive ayah reveal, or Silent Saathi mode and detailed slip reports.',
+    'Revise memorized Quran from memory with on-demand Luqmah hints, progressive ayah reveal, or Silent Listener mode and detailed slip reports.',
 })
 const { getAyahRange } = useQuranData()
 const audio = useQariAudio()
@@ -35,6 +35,7 @@ const surah = ref(profile.value.currentSurah)
 const fromAyah = ref(1)
 const toAyah = ref(getSurah(profile.value.currentSurah).versesCount)
 const dauraMode = ref<DauraMode>('interactive')
+const silentCueEnabled = ref(true)
 
 const ayahs = ref<QuranAyah[]>([])
 const hintsUsed = ref(0)
@@ -114,6 +115,11 @@ function getWordText(ayahNum: number, wordIdx0Based: number): string {
   return a?.words[wordIdx0Based]?.textUthmani ?? ''
 }
 
+function getAyahText(ayahNum: number): string {
+  const a = ayahs.value.find((x) => x.ayah === ayahNum)
+  return a ? a.words.map((w) => w.textUthmani).join(' ') : ''
+}
+
 function revealNextWord() {
   hintsUsed.value += 1
   const origin = nextWordOrigin.value
@@ -170,6 +176,7 @@ async function startDaura() {
     countSelfCorrections: true,
     vad: profile.value.pauseFriendlyVad,
     silent: dauraMode.value === 'silent',
+    cueOnMistake: dauraMode.value === 'silent' && silentCueEnabled.value,
     onRangeComplete: stopDaura,
   })
 }
@@ -279,7 +286,7 @@ function openWeakAyahInSabaq(ayahNum: number) {
     <section v-if="tilawa.status.value === 'idle' || tilawa.status.value === 'error' || tilawa.status.value === 'loading'" class="card stack">
       <div>
         <h1 style="margin: 0;">{{ t('dauraTitle') }}</h1>
-        <p class="muted" style="margin: 0.2rem 0 0;">
+        <p class="muted" style="margin: var(--space-2xs) 0 0;">
           {{ t('dauraSubtitle') }}
         </p>
       </div>
@@ -337,6 +344,11 @@ function openWeakAyahInSabaq(ayahNum: number) {
         </button>
       </div>
 
+      <label v-if="dauraMode === 'silent'" class="row" style="cursor: pointer;">
+        <input v-model="silentCueEnabled" type="checkbox" />
+        <span class="muted">Play soft beep &amp; vibrate when a slip is detected</span>
+      </label>
+
       <div class="row">
         <button
           type="button"
@@ -355,22 +367,22 @@ function openWeakAyahInSabaq(ayahNum: number) {
       <p v-if="tilawa.errorMessage.value" class="muted">{{ tilawa.errorMessage.value }}</p>
     </section>
 
-    <!-- 3, 2, 1, Start! Countdown -->
-    <section v-if="tilawa.status.value === 'countdown'" class="card stack" style="text-align: center; padding: 3rem 1.25rem;">
+    <!-- 3, 2, 1, Start Countdown -->
+    <section v-if="tilawa.status.value === 'countdown'" class="card stack" style="text-align: center; padding: var(--space-2xl) var(--space-md);">
       <span class="muted">Get ready to recite {{ surahMeta.nameEnglish }} ({{ fromAyah }}–{{ toAyah }})</span>
-      <div style="font-size: 3rem; font-weight: 700; letter-spacing: -0.02em;">
+      <div style="font-size: 3rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;">
         {{ tilawa.countdownText.value }}
       </div>
     </section>
 
     <!-- Active Daura Session -->
-    <section v-if="tilawa.status.value === 'listening'" class="card stack" style="text-align: center; padding: 1.75rem 1.25rem;">
+    <section v-if="tilawa.status.value === 'listening'" class="card stack" style="text-align: center; padding: var(--space-lg) var(--space-md);">
       <div class="row" style="justify-content: space-between;">
         <div class="row">
           <span class="badge badge-accent">
             {{
               dauraMode === 'silent'
-                ? 'Silent Saathi'
+                ? 'Silent Listener'
                 : dauraMode === 'reveal'
                   ? 'Reveal as Recited'
                   : 'Interactive Saathi'
@@ -447,7 +459,7 @@ function openWeakAyahInSabaq(ayahNum: number) {
       <div class="row" style="justify-content: space-between;">
         <div>
           <h2 style="margin: 0;">Daura Session Report</h2>
-          <p class="muted" style="margin: 0.2rem 0 0;">
+          <p class="muted" style="margin: var(--space-2xs) 0 0;">
             {{ surahMeta.nameEnglish }} ({{ finishedReport.record.fromAyah }}–{{ finishedReport.record.toAyah }}) ·
             {{ finishedReport.record.recitedCount ?? 0 }} / {{ finishedReport.record.toAyah - finishedReport.record.fromAyah + 1 }} ayahs recited ·
             {{ Math.round(finishedReport.record.durationMs / 1000) }}s ·
@@ -473,11 +485,33 @@ function openWeakAyahInSabaq(ayahNum: number) {
         </button>
       </div>
 
-      <div v-if="finishedReport.record.skippedAyahs && finishedReport.record.skippedAyahs.length > 0" class="card-muted">
-        <strong>Skipped Ayahs ({{ finishedReport.record.skippedAyahs.length }}):</strong>
-        <span class="muted" style="margin-left: 0.4rem;">
-          Ayah {{ finishedReport.record.skippedAyahs.join(', ') }}
-        </span>
+      <div v-if="finishedReport.record.skippedAyahs && finishedReport.record.skippedAyahs.length > 0" class="stack">
+        <h3 style="margin: 0;">Skipped Ayahs ({{ finishedReport.record.skippedAyahs.length }})</h3>
+        <div
+          v-for="skippedAyah in finishedReport.record.skippedAyahs"
+          :key="skippedAyah"
+          class="card-muted stack"
+          style="gap: var(--space-xs);"
+        >
+          <div class="row" style="justify-content: space-between;">
+            <strong>Ayah {{ skippedAyah }}</strong>
+            <div class="row">
+              <button
+                type="button"
+                class="btn btn-sm"
+                @click="audio.playSingleAyah(profile.preferredReciterId, surah, skippedAyah, profile.playbackRate)"
+              >
+                Listen Qari
+              </button>
+              <button type="button" class="btn btn-sm" @click="openWeakAyahInSabaq(skippedAyah)">
+                Drill in Sabaq
+              </button>
+            </div>
+          </div>
+          <p v-if="getAyahText(skippedAyah)" class="arabic-text" style="margin: 0; font-size: 1.4rem;">
+            {{ getAyahText(skippedAyah) }}
+          </p>
+        </div>
       </div>
 
       <div v-if="finishedReport.record.mutashabihat && finishedReport.record.mutashabihat.length > 0" class="card-muted stack">
@@ -497,8 +531,8 @@ function openWeakAyahInSabaq(ayahNum: number) {
 
       <div class="stack">
         <h3 style="margin: 0;">Suggestions</h3>
-        <ul style="margin: 0; padding-left: 1.25rem;">
-          <li v-for="(tip, i) in coachingSuggestions" :key="i" class="muted" style="margin-bottom: 0.35rem;">
+        <ul style="margin: 0; padding-inline-start: var(--space-lg);">
+          <li v-for="(tip, i) in coachingSuggestions" :key="i" class="muted" style="margin-bottom: var(--space-xs);">
             {{ tip }}
           </li>
         </ul>

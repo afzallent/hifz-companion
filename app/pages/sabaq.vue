@@ -209,7 +209,7 @@ const testPassed = computed(
       <div class="row" style="justify-content: space-between;">
         <div>
           <h1 style="margin: 0;">{{ profile.track === 'hifz' ? t('sabaqTitle') : t('naziraTitle') }}</h1>
-          <p class="muted" style="margin: 0.2rem 0 0;">
+          <p class="muted" style="margin: var(--space-2xs) 0 0;">
             {{ t('sabaqSubtitle') }}
           </p>
         </div>
@@ -244,7 +244,7 @@ const testPassed = computed(
 
         <div class="field-group">
           <span class="field-label">{{ t('quickSize') }}</span>
-          <div class="row" style="gap: 0.3rem;">
+          <div class="row" style="gap: var(--space-2xs);">
             <button v-for="n in [1, 3, 5, 10]" :key="n" type="button" class="btn btn-sm" @click="applyQuickSize(n)">
               {{ n }}
             </button>
@@ -313,7 +313,10 @@ const testPassed = computed(
           </div>
 
           <div class="row">
-            <span v-if="audio.isPlaying.value" class="badge badge-accent">
+            <span v-if="audio.isPreparing.value" class="badge badge-warn">
+              Preparing audio, starting in {{ audio.prepareSeconds.value }}s
+            </span>
+            <span v-else-if="audio.isPlaying.value" class="badge badge-accent">
               Ayah {{ audio.currentAyah.value }} · Repeat {{ audio.currentRepeat.value }} / {{ audio.totalRepeats.value }}
             </span>
             <button type="button" class="btn btn-primary" @click="audio.stop(); stage = 'practice'">
@@ -460,7 +463,7 @@ const testPassed = computed(
         <template v-for="a in ayahs" :key="a.ayah">
           <span
             class="ayah-block"
-            :style="audio.currentAyah.value === a.ayah ? 'background: var(--color-neutral); border-radius: 8px;' : ''"
+            :style="audio.currentAyah.value === a.ayah ? 'background: var(--color-hill-1); border-radius: var(--space-xs);' : ''"
           >
             <template v-for="w in a.words" :key="w.position">
               <span

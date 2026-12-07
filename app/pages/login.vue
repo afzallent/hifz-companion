@@ -62,7 +62,7 @@ async function submit() {
     <section class="card stack">
       <div>
         <h1 style="margin: 0;">{{ t('signInTitle') }}</h1>
-        <p class="muted" style="margin: 0.25rem 0 0;">
+        <p class="muted" style="margin: var(--space-2xs) 0 0;">
           {{ t('signInSubtitle') }}
         </p>
       </div>
@@ -94,7 +94,7 @@ async function submit() {
 
         <div v-if="isRegister" class="field-group">
           <label class="field-label" for="login-name">{{ t('displayNameLabel') }}</label>
-          <input id="login-name" v-model="name" class="input" placeholder="e.g. Ustad Ahmad or Zayd" />
+          <input id="login-name" v-model="name" class="input" placeholder="Ustad Ahmad" />
         </div>
 
         <div v-if="isRegister && tab === 'teacher'" class="field-group">
@@ -109,7 +109,7 @@ async function submit() {
           <input id="login-password" v-model="password" type="password" class="input" required autocomplete="current-password" />
         </div>
 
-        <p v-if="error" class="muted" style="color: #b45309; margin: 0;">{{ error }}</p>
+        <p v-if="error" class="muted" style="color: var(--color-error); margin: 0;">{{ error }}</p>
 
         <div class="row" style="justify-content: space-between;">
           <button type="submit" class="btn btn-primary" :disabled="busy">

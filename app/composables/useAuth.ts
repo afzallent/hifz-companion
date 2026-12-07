@@ -64,7 +64,7 @@ const activeAssignmentId = ref<number | null>(null)
 let authLoaded = false
 
 export function useAuth() {
-  const { updateProfile } = useHifzStore()
+  const { profile, updateProfile } = useHifzStore()
   const { applyTeacherDefaultLocale } = useI18n()
 
   async function refreshAuth() {
@@ -92,9 +92,15 @@ export function useAuth() {
         studentUser.value = null
         studentAssignments.value = []
         studentLogs.value = []
+        if (profile.value.modelTier !== 'full') {
+          updateProfile({ modelTier: 'full' })
+        }
       }
     } catch {
       role.value = 'guest'
+      if (profile.value.modelTier !== 'full') {
+        updateProfile({ modelTier: 'full' })
+      }
     } finally {
       authLoaded = true
     }
@@ -126,6 +132,9 @@ export function useAuth() {
     studentAssignments.value = []
     studentLogs.value = []
     activeAssignmentId.value = null
+    if (profile.value.modelTier !== 'full') {
+      updateProfile({ modelTier: 'full' })
+    }
   }
 
   async function logStudentProgress(payload: {

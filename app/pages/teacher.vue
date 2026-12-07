@@ -109,7 +109,7 @@ async function addStudent() {
     newUsername.value = ''
     newName.value = ''
     newPassword.value = ''
-    message.value = 'Student added.'
+    message.value = 'Student added'
     await loadAll()
   } catch (err: unknown) {
     const e = err as { data?: { statusMessage?: string } }
@@ -145,7 +145,7 @@ async function createAssignment() {
     },
   })
   assignNotes.value = ''
-  message.value = 'Lesson assigned.'
+  message.value = 'Lesson assigned'
   await loadAll()
 }
 
@@ -161,7 +161,7 @@ async function changeTeacherPassword() {
     })
     currentPassword.value = ''
     newPasswordAdmin.value = ''
-    passwordMessage.value = 'Password updated in database.'
+    passwordMessage.value = 'Password updated'
   } catch (err: unknown) {
     const e = err as { data?: { statusMessage?: string } }
     passwordMessage.value = e?.data?.statusMessage || 'Could not update password'
@@ -220,13 +220,13 @@ async function changeTeacherPassword() {
 
         <div v-if="students.length > 0" class="stack" style="margin-top: 0.5rem;">
           <div v-for="s in students" :key="s.id" class="card-muted row" style="justify-content: space-between;">
-            <div>
+            <div class="row" style="gap: var(--space-xs);">
               <strong>{{ s.name }}</strong>
-              <span class="muted" style="margin-left: 0.4rem;">(@{{ s.username }})</span>
-              <span class="badge" style="margin-left: 0.5rem;">
+              <span class="muted">(@{{ s.username }})</span>
+              <span class="badge">
                 {{ s.track === 'hifz' ? 'Hifz Approved' : 'Nazira' }}
               </span>
-              <span class="muted" style="margin-left: 0.5rem;">
+              <span class="muted">
                 {{ s.open_assignments }} open · {{ s.total_logs }} logs
               </span>
             </div>
@@ -298,12 +298,14 @@ async function changeTeacherPassword() {
 
         <div v-for="log in logs" :key="log.id" class="card-muted row" style="justify-content: space-between;">
           <div>
-            <strong>{{ log.student_name }}</strong>
-            <span class="badge" style="margin-left: 0.4rem;">{{ log.mode }}</span>
-            <span style="margin-left: 0.5rem;">
-              {{ getSurah(log.surah).nameEnglish }} ({{ log.from_ayah }}–{{ log.to_ayah }})
-            </span>
-            <p class="muted" style="margin: 0.25rem 0 0;">
+            <div class="row" style="gap: var(--space-xs);">
+              <strong>{{ log.student_name }}</strong>
+              <span class="badge">{{ log.mode }}</span>
+              <span>
+                {{ getSurah(log.surah).nameEnglish }} ({{ log.from_ayah }}–{{ log.to_ayah }})
+              </span>
+            </div>
+            <p class="muted" style="margin: var(--space-2xs) 0 0;">
               Recited {{ log.recited_count }} / {{ log.to_ayah - log.from_ayah + 1 }} ayahs ·
               {{ log.mistakes_count }} slip(s) ·
               {{ log.hints_used }} hint(s) ·

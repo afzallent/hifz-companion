@@ -30,7 +30,7 @@ function toggleTheme() {
           <select
             aria-label="Language"
             class="select"
-            style="padding: 0.3rem 0.5rem; font-size: 0.8rem;"
+            style="padding: var(--space-2xs) var(--space-xs); font-size: var(--text-xs);"
             :value="locale"
             @change="setLocale(($event.target as HTMLSelectElement).value as LocaleCode)"
           >
