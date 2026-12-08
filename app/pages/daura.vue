@@ -158,6 +158,36 @@ function isWordRevealedInProgressiveMode(ayahNum: number, wordPos1Based: number)
   return false
 }
 
+function onKeyPointerMove(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement | null
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  const px = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 2
+  const py = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2
+  el.style.setProperty('--px', px.toFixed(2))
+  el.style.setProperty('--py', py.toFixed(2))
+}
+
+function onKeyPointerLeave(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement | null
+  if (!el) return
+  el.style.setProperty('--px', '0')
+  el.style.setProperty('--py', '0')
+  el.dataset.pressed = 'false'
+}
+
+function onKeyPointerDown(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement | null
+  if (!el) return
+  el.dataset.pressed = 'true'
+}
+
+function onKeyPointerUp(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement | null
+  if (!el) return
+  el.dataset.pressed = 'false'
+}
+
 async function startDaura() {
   finishedReport.value = null
   hintsUsed.value = 0
@@ -282,176 +312,280 @@ function openWeakAyahInSabaq(ayahNum: number) {
     </div>
   </div>
 
-  <div v-else class="stack">
-    <section v-if="tilawa.status.value === 'idle' || tilawa.status.value === 'error' || tilawa.status.value === 'loading'" class="card stack">
-      <div>
-        <h1 style="margin: 0;">{{ t('dauraTitle') }}</h1>
-        <p class="muted" style="margin: var(--space-2xs) 0 0;">
-          {{ t('dauraSubtitle') }}
-        </p>
-      </div>
-
-      <div class="row" style="align-items: flex-end;">
-        <div class="field-group" style="flex: 1; min-width: 200px;">
-          <label class="field-label" for="daura-surah">{{ t('startingSurah') }}</label>
-          <select
-            id="daura-surah"
-            v-model.number="surah"
-            class="select"
-            @change="fromAyah = 1; toAyah = getSurah(surah).versesCount"
-          >
-            <option v-for="s in SURAHS" :key="s.num" :value="s.num">
-              {{ s.num }}. {{ s.nameEnglish }} ({{ s.nameArabic }})
-            </option>
-          </select>
+  <div v-else class="stack calc-wrap">
+    <!-- Retro Calculator Chassis -->
+    <section class="calc-shell stack">
+      <!-- Top Brand / Status Strip -->
+      <header class="calc-header">
+        <div class="calc-brand">
+          <span
+            class="calc-led"
+            :class="{
+              'calc-led--active': tilawa.status.value === 'listening',
+              'calc-led--warn': tilawa.status.value === 'loading' || tilawa.status.value === 'countdown',
+              'calc-led--error': tilawa.status.value === 'error',
+            }"
+          />
+          <span class="calc-model-tag">DAURA · REV-01</span>
         </div>
+        <span class="calc-solar" aria-hidden="true">
+          <span /><span /><span /><span />
+        </span>
+      </header>
 
-        <div class="field-group">
-          <label class="field-label" for="daura-from">{{ t('fromAyah') }}</label>
-          <input id="daura-from" v-model.number="fromAyah" type="number" min="1" :max="surahMeta.versesCount" class="input" style="width: 5.5rem;" />
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="daura-to">{{ t('toAyah') }}</label>
-          <input id="daura-to" v-model.number="toAyah" type="number" min="fromAyah" :max="surahMeta.versesCount" class="input" style="width: 5.5rem;" />
-        </div>
-      </div>
-
-      <div class="stepper">
-        <button
-          type="button"
-          class="step-pill"
-          :class="{ 'step-pill--active': dauraMode === 'interactive' }"
-          @click="dauraMode = 'interactive'"
-        >
-          {{ t('dauraInteractive') }}
-        </button>
-        <button
-          type="button"
-          class="step-pill"
-          :class="{ 'step-pill--active': dauraMode === 'reveal' }"
-          @click="dauraMode = 'reveal'"
-        >
-          {{ t('dauraReveal') }}
-        </button>
-        <button
-          type="button"
-          class="step-pill"
-          :class="{ 'step-pill--active': dauraMode === 'silent' }"
-          @click="dauraMode = 'silent'"
-        >
-          {{ t('dauraSilent') }}
-        </button>
-      </div>
-
-      <label v-if="dauraMode === 'silent'" class="row" style="cursor: pointer;">
-        <input v-model="silentCueEnabled" type="checkbox" />
-        <span class="muted">Play soft beep &amp; vibrate when a slip is detected</span>
-      </label>
-
-      <div class="row">
-        <button
-          type="button"
-          class="btn btn-primary"
-          :disabled="tilawa.status.value === 'loading'"
-          @click="startDaura"
-        >
-          {{ tilawa.status.value === 'loading' ? t('loadingModel') : t('startDauraBtn') }}
-        </button>
-
-        <label class="btn" style="cursor: pointer;">
-          {{ t('checkWavFile') }}
-          <input type="file" accept=".wav,audio/wav" style="display: none;" @change="onDauraWavUpload" />
-        </label>
-      </div>
-      <p v-if="tilawa.errorMessage.value" class="muted">{{ tilawa.errorMessage.value }}</p>
-    </section>
-
-    <!-- 3, 2, 1, Start Countdown -->
-    <section v-if="tilawa.status.value === 'countdown'" class="card stack" style="text-align: center; padding: var(--space-2xl) var(--space-md);">
-      <span class="muted">Get ready to recite {{ surahMeta.nameEnglish }} ({{ fromAyah }}–{{ toAyah }})</span>
-      <div style="font-size: 3rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;">
-        {{ tilawa.countdownText.value }}
-      </div>
-    </section>
-
-    <!-- Active Daura Session -->
-    <section v-if="tilawa.status.value === 'listening'" class="card stack" style="text-align: center; padding: var(--space-lg) var(--space-md);">
-      <div class="row" style="justify-content: space-between;">
-        <div class="row">
-          <span class="badge badge-accent">
-            {{
-              dauraMode === 'silent'
-                ? 'Silent Listener'
-                : dauraMode === 'reveal'
-                  ? 'Reveal as Recited'
-                  : 'Interactive Saathi'
-            }}
-          </span>
-          <span class="badge">
-            {{ tilawa.trackerState.value === 'locked' ? `Locked · Ayah ${tilawa.currentWord.value?.ayah ?? fromAyah}` : tilawa.trackerState.value }}
-          </span>
-        </div>
-
-        <div class="row">
-          <VoiceMeter :level-db="tilawa.levelDb.value" :active="true" />
-          <span class="muted">{{ surahMeta.nameEnglish }}</span>
-        </div>
-      </div>
-
-      <!-- Progressive Reveal Mode: shows words recited so far -->
-      <div v-if="dauraMode === 'reveal'" class="card-muted arabic-text" style="text-align: right; margin-top: 0.75rem;">
-        <template v-for="a in ayahs" :key="a.ayah">
+      <!-- Recessed LCD Readout -->
+      <div class="calc-lcd">
+        <div class="calc-lcd-top">
           <span>
-            <template v-for="w in a.words" :key="w.position">
-              <span
-                class="arabic-word"
-                :class="{
-                  'arabic-word--hidden': !isWordRevealedInProgressiveMode(a.ayah, w.position),
-                }"
-              >
-                {{ w.textUthmani }}
-              </span>
-              {{ ' ' }}
-            </template>
-            <span class="ayah-num">{{ a.ayah }}</span>
+            S{{ String(surah).padStart(3, '0') }} · {{ surahMeta.nameEnglish.toUpperCase() }}
           </span>
-        </template>
-      </div>
-
-      <p v-else class="muted" style="margin: 1rem 0;">
-        Mushaf is hidden. Recite calmly—the session will finish automatically at Ayah {{ toAyah }}.
-      </p>
-
-      <!-- Interactive / Reveal Luqmah Controls -->
-      <div v-if="dauraMode !== 'silent'" class="stack" style="align-items: center;">
-        <div class="row" style="justify-content: center;">
-          <button type="button" class="btn btn-primary" @click="revealNextWord">
-            {{ revealedWordCount === 0 ? t('hintNextWord') : '+1 Word' }}
-          </button>
-          <button type="button" class="btn" @click="togglePrevAyahs">
-            {{ showPrevAyahs ? 'Hide Previous Ayahs' : t('hintPrevAyahs') }}
-          </button>
+          <span>
+            A{{ String(fromAyah).padStart(2, '0') }}–{{ String(toAyah).padStart(2, '0') }}
+          </span>
         </div>
 
-        <div v-if="previousAyahsContext.length > 0" class="card-muted arabic-text" style="width: 100%; font-size: 1.4rem;">
-          <div v-for="pa in previousAyahsContext" :key="pa.ayah">
-            {{ pa.textUthmani }} <span class="ayah-num">{{ pa.ayah }}</span>
+        <div v-if="tilawa.status.value === 'countdown'" class="calc-lcd-main calc-lcd-main--center">
+          <span class="calc-lcd-sub">GET READY</span>
+          <strong class="calc-lcd-big">{{ tilawa.countdownText.value }}</strong>
+        </div>
+
+        <div v-else-if="tilawa.status.value === 'listening'" class="calc-lcd-main">
+          <div class="row" style="justify-content: space-between; width: 100%;">
+            <span class="calc-lcd-chip">
+              {{
+                dauraMode === 'silent'
+                  ? 'SILENT LISTENER'
+                  : dauraMode === 'reveal'
+                    ? 'REVEAL'
+                    : 'INTERACTIVE'
+              }}
+            </span>
+            <span class="calc-lcd-chip">
+              {{
+                tilawa.trackerState.value === 'locked'
+                  ? `LOCKED · A${String(tilawa.currentWord.value?.ayah ?? fromAyah).padStart(2, '0')}`
+                  : tilawa.trackerState.value.toUpperCase()
+              }}
+            </span>
+          </div>
+          <div class="row" style="justify-content: space-between; width: 100%; margin-top: var(--space-xs);">
+            <VoiceMeter :level-db="tilawa.levelDb.value" :active="true" />
+            <span class="calc-lcd-sub">RECITING LIVE</span>
           </div>
         </div>
 
-        <div v-if="hintWords.length > 0" class="card-muted arabic-text" style="width: 100%; text-align: center;">
-          <span v-for="w in hintWords" :key="w.position" class="arabic-word arabic-word--active">
-            {{ w.textUthmani }}
-          </span>
+        <div v-else class="calc-lcd-main">
+          <div class="row" style="justify-content: space-between; width: 100%;">
+            <strong class="calc-lcd-title">{{ t('dauraTitle') }}</strong>
+            <span class="calc-lcd-chip">
+              {{
+                dauraMode === 'silent'
+                  ? 'SILENT'
+                  : dauraMode === 'reveal'
+                    ? 'REVEAL'
+                    : 'INTERACTIVE'
+              }}
+            </span>
+          </div>
+          <p class="calc-lcd-sub" style="margin: var(--space-2xs) 0 0;">
+            {{
+              tilawa.status.value === 'loading'
+                ? t('loadingModel')
+                : finishedReport
+                  ? `LAST RUN: ${finishedReport.record.mistakes.length} SLIP(S) · ${finishedReport.record.recitedCount ?? 0} AYAHS`
+                  : t('dauraSubtitle')
+            }}
+          </p>
         </div>
       </div>
 
-      <div class="row" style="justify-content: center; margin-top: 1rem;">
-        <button type="button" class="btn" @click="stopDaura">
+      <!-- Idle / Setup Keypad -->
+      <template v-if="tilawa.status.value === 'idle' || tilawa.status.value === 'error' || tilawa.status.value === 'loading'">
+        <div class="calc-inputs">
+          <div class="field-group" style="flex: 1; min-width: 180px;">
+            <label class="field-label" for="daura-surah">{{ t('startingSurah') }}</label>
+            <select
+              id="daura-surah"
+              v-model.number="surah"
+              class="select calc-field"
+              @change="fromAyah = 1; toAyah = getSurah(surah).versesCount"
+            >
+              <option v-for="s in SURAHS" :key="s.num" :value="s.num">
+                {{ s.num }}. {{ s.nameEnglish }} ({{ s.nameArabic }})
+              </option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="daura-from">{{ t('fromAyah') }}</label>
+            <input id="daura-from" v-model.number="fromAyah" type="number" min="1" :max="surahMeta.versesCount" class="input calc-field calc-num" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="daura-to">{{ t('toAyah') }}</label>
+            <input id="daura-to" v-model.number="toAyah" type="number" min="fromAyah" :max="surahMeta.versesCount" class="input calc-field calc-num" />
+          </div>
+        </div>
+
+        <!-- Mode Function Keys -->
+        <div class="calc-mode-grid">
+          <button
+            type="button"
+            class="calc-key"
+            :class="{ 'calc-key--active': dauraMode === 'interactive' }"
+            @pointermove="onKeyPointerMove"
+            @pointerleave="onKeyPointerLeave"
+            @pointerdown="onKeyPointerDown"
+            @pointerup="onKeyPointerUp"
+            @click="dauraMode = 'interactive'"
+          >
+            <span class="calc-key-code">F1 · INT</span>
+            <span class="calc-key-label">{{ t('dauraInteractive') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="calc-key"
+            :class="{ 'calc-key--active': dauraMode === 'reveal' }"
+            @pointermove="onKeyPointerMove"
+            @pointerleave="onKeyPointerLeave"
+            @pointerdown="onKeyPointerDown"
+            @pointerup="onKeyPointerUp"
+            @click="dauraMode = 'reveal'"
+          >
+            <span class="calc-key-code">F2 · REV</span>
+            <span class="calc-key-label">{{ t('dauraReveal') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="calc-key"
+            :class="{ 'calc-key--active': dauraMode === 'silent' }"
+            @pointermove="onKeyPointerMove"
+            @pointerleave="onKeyPointerLeave"
+            @pointerdown="onKeyPointerDown"
+            @pointerup="onKeyPointerUp"
+            @click="dauraMode = 'silent'"
+          >
+            <span class="calc-key-code">F3 · SIL</span>
+            <span class="calc-key-label">{{ t('dauraSilent') }}</span>
+          </button>
+        </div>
+
+        <label v-if="dauraMode === 'silent'" class="calc-cue-bar">
+          <input v-model="silentCueEnabled" type="checkbox" />
+          <span class="muted">Play soft beep &amp; vibrate when a slip is detected</span>
+        </label>
+
+        <!-- Primary Action Keys -->
+        <div class="calc-action-grid">
+          <button
+            type="button"
+            class="btn btn-primary calc-key-action"
+            :disabled="tilawa.status.value === 'loading'"
+            @pointermove="onKeyPointerMove"
+            @pointerleave="onKeyPointerLeave"
+            @pointerdown="onKeyPointerDown"
+            @pointerup="onKeyPointerUp"
+            @click="startDaura"
+          >
+            {{ tilawa.status.value === 'loading' ? t('loadingModel') : t('startDauraBtn') }}
+          </button>
+
+          <label
+            class="btn btn-accent calc-key-action"
+            style="cursor: pointer;"
+            @pointermove="onKeyPointerMove"
+            @pointerleave="onKeyPointerLeave"
+            @pointerdown="onKeyPointerDown"
+            @pointerup="onKeyPointerUp"
+          >
+            {{ t('checkWavFile') }}
+            <input type="file" accept=".wav,audio/wav" style="display: none;" @change="onDauraWavUpload" />
+          </label>
+        </div>
+
+        <p v-if="tilawa.errorMessage.value" class="muted" style="color: var(--color-error); margin: 0;">
+          {{ tilawa.errorMessage.value }}
+        </p>
+      </template>
+
+      <!-- Active Listening Keypad -->
+      <template v-else-if="tilawa.status.value === 'listening'">
+        <div v-if="dauraMode === 'reveal'" class="card-muted arabic-text" style="text-align: right;">
+          <template v-for="a in ayahs" :key="a.ayah">
+            <span>
+              <template v-for="w in a.words" :key="w.position">
+                <span
+                  class="arabic-word"
+                  :class="{
+                    'arabic-word--hidden': !isWordRevealedInProgressiveMode(a.ayah, w.position),
+                  }"
+                >
+                  {{ w.textUthmani }}
+                </span>
+                {{ ' ' }}
+              </template>
+              <span class="ayah-num">{{ a.ayah }}</span>
+            </span>
+          </template>
+        </div>
+
+        <p v-else class="muted" style="margin: var(--space-xs) 0; text-align: center;">
+          Mushaf is hidden. Recite calmly—the session will finish automatically at Ayah {{ toAyah }}.
+        </p>
+
+        <div v-if="dauraMode !== 'silent'" class="stack" style="align-items: center;">
+          <div class="calc-action-grid" style="width: 100%;">
+            <button
+              type="button"
+              class="btn btn-primary calc-key-action"
+              @pointermove="onKeyPointerMove"
+              @pointerleave="onKeyPointerLeave"
+              @pointerdown="onKeyPointerDown"
+              @pointerup="onKeyPointerUp"
+              @click="revealNextWord"
+            >
+              {{ revealedWordCount === 0 ? t('hintNextWord') : '+1 Word' }}
+            </button>
+            <button
+              type="button"
+              class="btn calc-key-action"
+              @pointermove="onKeyPointerMove"
+              @pointerleave="onKeyPointerLeave"
+              @pointerdown="onKeyPointerDown"
+              @pointerup="onKeyPointerUp"
+              @click="togglePrevAyahs"
+            >
+              {{ showPrevAyahs ? 'Hide Previous Ayahs' : t('hintPrevAyahs') }}
+            </button>
+          </div>
+
+          <div v-if="previousAyahsContext.length > 0" class="card-muted arabic-text" style="width: 100%; font-size: 1.4rem;">
+            <div v-for="pa in previousAyahsContext" :key="pa.ayah">
+              {{ pa.textUthmani }} <span class="ayah-num">{{ pa.ayah }}</span>
+            </div>
+          </div>
+
+          <div v-if="hintWords.length > 0" class="card-muted arabic-text" style="width: 100%; text-align: center;">
+            <span v-for="w in hintWords" :key="w.position" class="arabic-word arabic-word--active">
+              {{ w.textUthmani }}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn calc-key-stop"
+          @pointermove="onKeyPointerMove"
+          @pointerleave="onKeyPointerLeave"
+          @pointerdown="onKeyPointerDown"
+          @pointerup="onKeyPointerUp"
+          @click="stopDaura"
+        >
           {{ t('stopAndReport') }}
         </button>
-      </div>
+      </template>
     </section>
 
     <!-- Post-Session Daura Report -->
@@ -595,3 +729,258 @@ function openWeakAyahInSabaq(ayahNum: number) {
     </section>
   </div>
 </template>
+
+<style scoped>
+.calc-wrap {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.calc-shell {
+  background: var(--grain), var(--fibre), var(--color-card);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  padding: var(--space-lg);
+  box-shadow:
+    inset 0 1px 0 var(--color-fringe),
+    0 8px 0 0 var(--color-edge),
+    var(--shadow-card);
+}
+
+.calc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.calc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.calc-led {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-muted);
+  border: var(--rule-hair) solid var(--color-ink);
+}
+
+.calc-led--active {
+  background: var(--color-mint);
+}
+
+.calc-led--warn {
+  background: var(--color-accent);
+}
+
+.calc-led--error {
+  background: var(--color-accent-3);
+}
+
+.calc-model-tag {
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-ink-2);
+}
+
+.calc-solar {
+  display: inline-grid;
+  grid-template-columns: repeat(4, 14px);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--color-paper-3);
+  border: var(--rule-hair) solid var(--color-rule);
+}
+
+.calc-solar span {
+  height: 12px;
+  border-radius: 2px;
+  background: var(--color-ink-2);
+  opacity: 0.72;
+}
+
+.calc-lcd {
+  background: var(--grain), var(--color-hill-1);
+  border: var(--rule-hair) solid var(--color-mint-deep);
+  border-radius: var(--radius-stock);
+  padding: var(--space-md);
+  box-shadow: inset 0 2px 6px color-mix(in oklab, var(--color-ink) 12%, transparent);
+  font-family: var(--font-outlier);
+  color: var(--color-ink);
+}
+
+.calc-lcd-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-2);
+  padding-bottom: var(--space-xs);
+  border-bottom: var(--rule-hair) dashed color-mix(in oklab, var(--color-ink) 22%, transparent);
+}
+
+.calc-lcd-main {
+  padding-top: var(--space-sm);
+}
+
+.calc-lcd-main--center {
+  text-align: center;
+  padding: var(--space-md) 0;
+}
+
+.calc-lcd-title {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.calc-lcd-big {
+  display: block;
+  font-size: 2.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  margin-top: var(--space-xs);
+}
+
+.calc-lcd-sub {
+  font-size: var(--text-xs);
+  color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-lcd-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-xs);
+  border-radius: 6px;
+  border: var(--rule-hair) solid color-mix(in oklab, var(--color-ink) 28%, transparent);
+  background: color-mix(in oklab, var(--color-paper) 55%, transparent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: flex-end;
+}
+
+.calc-field {
+  background: var(--color-paper);
+  border-color: var(--color-rule);
+}
+
+.calc-num {
+  width: 5.5rem;
+  font-family: var(--font-outlier);
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-sm);
+}
+
+/* Hairline-inspired pointer-reactive press & tilt calculator keys */
+.calc-key {
+  --px: 0;
+  --py: 0;
+  --edge: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 0;
+  border-radius: var(--radius-input);
+  background: var(--grain), var(--fibre), var(--color-paper-2);
+  color: var(--color-ink);
+  text-align: start;
+  cursor: pointer;
+  transform: perspective(600px) rotateX(calc(var(--py) * -3deg)) rotateY(calc(var(--px) * 3deg));
+  box-shadow:
+    inset 0 0 0 1px var(--color-rule),
+    0 var(--edge) 0 0 var(--color-edge);
+  transition: transform var(--dur-micro) var(--ease-snap), translate var(--dur-micro) var(--ease-snap), box-shadow var(--dur-micro) var(--ease-snap), background-color var(--dur-micro) var(--ease-snap);
+}
+
+.calc-key:hover {
+  --edge: 6px;
+  translate: 0 -1px;
+}
+
+.calc-key:active,
+.calc-key[data-pressed="true"] {
+  --edge: 1px;
+  translate: 0 4px;
+  transform: perspective(600px) rotateX(calc(var(--py) * -1.5deg)) rotateY(calc(var(--px) * 1.5deg)) scale(0.985);
+}
+
+.calc-key--active {
+  background: var(--grain), var(--fibre), var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--color-accent-deep),
+    0 var(--edge) 0 0 var(--color-accent-deep);
+}
+
+.calc-key-code {
+  font-family: var(--font-outlier);
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.calc-key-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.calc-cue-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-input);
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  cursor: pointer;
+}
+
+.calc-action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-sm);
+}
+
+.calc-key-action,
+.calc-key-stop {
+  --px: 0;
+  --py: 0;
+  transform: perspective(600px) rotateX(calc(var(--py) * -3deg)) rotateY(calc(var(--px) * 3deg));
+}
+
+.calc-key-action[data-pressed="true"],
+.calc-key-stop[data-pressed="true"] {
+  --edge: 1px;
+  translate: 0 4px;
+  transform: perspective(600px) scale(0.985);
+}
+
+.calc-key-stop {
+  width: 100%;
+  background: var(--grain), var(--fibre), var(--color-sugar);
+}
+</style>

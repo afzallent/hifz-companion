@@ -25,3 +25,4 @@ This project is **independent** of the Malayalam Tafsir (`mal-quran`) domain: it
 | [ARCHITECTURE_AND_PLAN.md](./ARCHITECTURE_AND_PLAN.md) | Tech stack, monorepo isolation for future repo split, `@tilawa/core` v2 integration, Quran text/audio sources, data model, and phased build plan. |
 | [ACCESSIBILITY_AND_INCLUSIVE_UX.md](./ACCESSIBILITY_AND_INCLUSIVE_UX.md) | Offline-first design, ADHD/autism/dyslexia/speech accommodations, cumulative chaining, and shared-device local profiles. |
 | [ASSUMPTIONS_AND_LEARNINGS.md](./ASSUMPTIONS_AND_LEARNINGS.md) | Key technical/pedagogical assumptions, `@tilawa/core` capabilities & boundaries, browser/offline constraints, and open questions. |
+| [KHATAM_APP_IDEA.md](./KHATAM_APP_IDEA.md) | Concept notes for a separate, standalone Quran Khatam (cover-to-cover) companion app. |
