@@ -7,7 +7,6 @@ export default defineEventHandler((event) => {
     { loc: `${siteUrl}/`, changefreq: 'weekly', priority: '1.0' },
     { loc: `${siteUrl}/sabaq`, changefreq: 'weekly', priority: '0.9' },
     { loc: `${siteUrl}/daura`, changefreq: 'weekly', priority: '0.9' },
-    { loc: `${siteUrl}/login`, changefreq: 'monthly', priority: '0.5' },
   ]
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

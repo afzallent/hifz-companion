@@ -10,6 +10,7 @@ const { locales, setLocale, t } = useI18n()
 useSeoMeta({
   title: 'Sign In — Hifz & Daura Companion',
   description: 'Sign in as a Teacher (Ustad) or Student / Self-Learner, or practice in Guest Mode.',
+  robots: 'noindex, nofollow',
 })
 
 const tab = ref<'student' | 'teacher'>(route.query.tab === 'student' ? 'student' : 'teacher')

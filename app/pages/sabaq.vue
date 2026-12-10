@@ -15,10 +15,21 @@ const { profile, updateProfile, recordLessonPassed } = useHifzStore()
 const { canAccessPractice, guestEntered, logStudentProgress } = useAuth()
 const { t } = useI18n()
 
+const config = useRuntimeConfig()
+const canonicalUrl = `${String(config.public.siteUrl || 'https://hifz.thauba.com').replace(/\/$/, '')}/sabaq`
+
 useSeoMeta({
   title: 'Sabaq & Nazira Practice — Hifz & Daura Companion',
   description:
     'Listen to a master Qari 5x, read aloud with clarity hints, and test your Quran memorization from memory with on-device Tilawa voice tracking.',
+  ogTitle: 'Sabaq & Nazira Practice — Hifz & Daura Companion',
+  ogDescription:
+    'Listen to a master Qari 5x, read aloud with clarity hints, and test your Quran memorization from memory with on-device Tilawa voice tracking.',
+  ogUrl: canonicalUrl,
+})
+
+useHead({
+  link: [{ rel: 'canonical', href: canonicalUrl }],
 })
 const { loading: loadingText, error: textError, getAyahRange } = useQuranData()
 const audio = useQariAudio()

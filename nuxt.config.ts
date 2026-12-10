@@ -57,7 +57,6 @@ export default defineNuxtConfig({
           property: 'og:description',
           content: 'Structured Nazira, Hifz (Sabaq), and Daura practice with on-device Tilawa voice tracking and offline Qari audio.',
         },
-        { property: 'og:url', content: siteUrl },
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:title', content: 'Hifz & Daura Companion' },
         {
@@ -67,7 +66,6 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', href: `${baseURL}icon.svg`, type: 'image/svg+xml' },
-        { rel: 'canonical', href: siteUrl },
         { rel: 'preconnect', href: 'https://api.fontshare.com' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
@@ -81,13 +79,9 @@ export default defineNuxtConfig({
         },
       ],
       script: [
-        // Google tag (gtag.js)
+        // Google tag (gtag.js) — disabled on localhost
         {
-          src: `https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`,
-          async: true,
-        },
-        {
-          innerHTML: `window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\ngtag('config', '${gaMeasurementId}');`,
+          innerHTML: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;if(!/^(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\])$/.test(location.hostname)&&!location.hostname.endsWith('.local')){var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}';document.head.appendChild(s);gtag('js',new Date());gtag('config','${gaMeasurementId}');}`,
         },
         {
           type: 'application/ld+json',

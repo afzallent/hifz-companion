@@ -11,10 +11,18 @@ const { profile, activePortion, lessons, dauraSessions, updateProfile, setPortio
 const { role, guestEntered, studentAssignments, studentLogs, activeAssignmentId } = useAuth()
 const { t } = useI18n()
 
+const config = useRuntimeConfig()
+const canonicalUrl = `${String(config.public.siteUrl || 'https://hifz.thauba.com').replace(/\/$/, '')}/`
+
 useSeoMeta({
   title: 'Hifz & Daura Companion — Nazira, Sabaq & Quran Memorization',
   description:
     'Free offline-first Quran memorization companion for Nazira, Hifz (Sabaq), and Daura revision with on-device voice tracking, Qari audio loops, and Ustad classroom tools.',
+  ogUrl: canonicalUrl,
+})
+
+useHead({
+  link: [{ rel: 'canonical', href: canonicalUrl }],
 })
 
 const portionPresets: PortionSize[] = [1, 2, 3, 5, 10]

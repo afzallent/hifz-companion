@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /teacher
+Disallow: /_nuxt/$
 
 Sitemap: https://hifz.thauba.com/sitemap.xml

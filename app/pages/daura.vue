@@ -22,10 +22,21 @@ const { profile, recordDauraSession, getPreviousDauraForRange, updateProfile } =
 const { canAccessPractice, guestEntered, logStudentProgress } = useAuth()
 const { t } = useI18n()
 
+const config = useRuntimeConfig()
+const canonicalUrl = `${String(config.public.siteUrl || 'https://hifz.thauba.com').replace(/\/$/, '')}/daura`
+
 useSeoMeta({
   title: 'Daura Revision Companion — Hifz & Daura Companion',
   description:
     'Revise memorized Quran from memory with on-demand Luqmah hints, progressive ayah reveal, or Silent Listener mode and detailed slip reports.',
+  ogTitle: 'Daura Revision Companion — Hifz & Daura Companion',
+  ogDescription:
+    'Revise memorized Quran from memory with on-demand Luqmah hints, progressive ayah reveal, or Silent Listener mode and detailed slip reports.',
+  ogUrl: canonicalUrl,
+})
+
+useHead({
+  link: [{ rel: 'canonical', href: canonicalUrl }],
 })
 const { getAyahRange } = useQuranData()
 const audio = useQariAudio()
